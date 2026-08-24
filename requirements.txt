@@ -1,0 +1,21 @@
+sounddevice
+numpy
+faster-whisper
+pyttsx3
+edge-tts
+pygame
+playwright
+groq
+ollama
+ddgs
+rich
+keyboard
+pyyaml
+python-dotenv
+
+# system tray app (lucy_tray.py)
+pystray
+Pillow
+
+# dev / test only
+pytest

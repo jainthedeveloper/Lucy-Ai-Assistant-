@@ -1,0 +1,90 @@
+# LUCY configuration. No API keys live in this file -- only the NAME of the env var
+# to read them from, so keys never get committed or logged.
+
+llm:
+  provider: auto              # auto | groq | ollama  (auto = Groq if the key below is set, else local Ollama)
+  groq:
+    api_key_env: GROQ_API_KEY # free tier, no credit card: https://console.groq.com
+    # Groq retires models periodically -- a 404 "model_not_found" here means this id
+    # is gone, not that the key is bad. List what your account can use with:
+    #   py -3.11 -c "import os,groq; [print(m.id) for m in groq.Groq(api_key=os.environ['GROQ_API_KEY']).models.list().data]"
+    model: openai/gpt-oss-120b
+  ollama:
+    model: llama3.2           # fully local fallback, run `ollama pull llama3.2` first
+    host: http://localhost:11434
+
+voice:
+  stt:
+    provider: auto            # auto | groq | local  (auto = Groq if GROQ_API_KEY set, else local)
+    # Capture device index. Leave unset for the Windows default -- set it only if the
+    # default endpoint returns silence. `py -3.11 mic_sweep.py` finds one with signal.
+    input_device:
+    groq_model: whisper-large-v3-turbo   # far better first-pass accuracy; clip is uploaded to Groq
+    model_size: base.en       # local faster-whisper fallback; small.en/medium.en are more accurate but slower
+    device: cpu
+    compute_type: int8
+    # Hold to talk, release to send. This is a GLOBAL hook -- it fires no matter which
+    # window has focus -- so it must not be a key you use for anything else. `space`
+    # would start recording every time you typed a space anywhere on the machine.
+    # 41 = the ` / ~ key, above Tab. Given as a scan code rather than the name
+    # because a bare ` is a YAML reserved indicator and won't parse unquoted.
+    # Run `py -3.11 pick_hotkey.py` to get the value for a different key.
+    hotkey: 41
+  tts:
+    # edge-tts voice id (free, no key). AriaNeural is Microsoft's newsreader voice and
+    # sounds formal; the Multilingual voices are the newest, most conversational ones.
+    # Alternatives: en-US-AvaMultilingualNeural, en-US-JennyNeural, en-GB-SoniaNeural
+    voice: en-US-EmmaMultilingualNeural
+    # Speaking speed. "+0%" is edge-tts default; negative is slower, positive faster.
+    # Tune to taste -- past about +30% Emma starts clipping her consonants.
+    rate: "+12%"
+
+search:
+  # auto | ddg | groq
+  # ddg  = the ddgs package. Costs no LLM tokens, but DuckDuckGo rate-limits by IP
+  #   and locks you out for a while after a burst of searches.
+  # groq = groq/compound-mini's built-in web search. Reliable, returns digested facts
+  #   rather than raw snippets -- but it runs gpt-oss-120b internally, so it spends
+  #   the same 8000 tokens/min budget LUCY's own reasoning needs. Fallback, not default.
+  # auto = ddg first, groq if ddg is locked out.
+  provider: auto
+
+browser:
+  chrome_profile_dir: "./chrome-profile-lucy"   # dedicated profile -- never your main one
+  # true = Chrome runs invisibly in the background. Every new tab in headed mode
+  # raises and focuses the window, which means it steals your screen on every single
+  # open_url. Set false only when you want to watch what LUCY is doing on a page.
+  headless: true
+
+permission_gate:
+  sensitive_domains:
+    - chase.com
+    - bankofamerica.com
+    - wellsfargo.com
+    - citibank.com
+    - paypal.com
+    - mail.google.com
+    - gmail.com
+    - outlook.com
+    - outlook.live.com
+  checkout_url_patterns:
+    - "/checkout"
+    - "/payment"
+    - "/cart/checkout"
+    - "/order/confirm"
+    - "/pay(?:/|$)"
+  purchase_text_patterns:
+    - "\\bbuy now\\b"
+    - "\\bplace order\\b"
+    - "\\bcomplete purchase\\b"
+    - "\\bconfirm payment\\b"
+    - "\\bpay now\\b"
+
+logging:
+  dir: "./logs"
+
+# Cap on chained tool calls per user turn. Kept low because Groq's free tier allows
+# only 8000 tokens/minute and each hop resends the whole conversation -- letting her
+# chain 6 calls means the last ones get rate-limited into 20s+ stalls, which feels far
+# worse than a slightly less thorough answer.
+max_tool_hops: 4
